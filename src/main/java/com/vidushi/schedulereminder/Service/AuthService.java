@@ -6,7 +6,6 @@ import com.vidushi.schedulereminder.Exception.UserAlreadyKnownException;
 import com.vidushi.schedulereminder.Module.Role;
 import com.vidushi.schedulereminder.Module.User;
 import com.vidushi.schedulereminder.Repository.UserRepository;
-import jakarta.validation.Valid;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +19,7 @@ public class AuthService {
         this.repo=repo;
         this.passwordEncoder=passwordEncoder;
     }
-    public void Register(@Valid RegistrationDTO user) throws PasswordNotValidLengthException {
+    public void Register( RegistrationDTO user) {
         if(checkUser(user.getEmail())){
           throw new UserAlreadyKnownException("User already exists on this email!");
         }
