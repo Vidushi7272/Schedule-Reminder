@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+//@RestControllerAdvice tells Spring that this class provides centralized exception handling for REST controllers
+
 public class GlobalException {
     @ExceptionHandler(MethodArgumentNotValidException.class)
 public Map<String, String> handleValidationException(MethodArgumentNotValidException ex){
@@ -32,4 +34,19 @@ public Map<String, String> handleValidationException(MethodArgumentNotValidExcep
 
         return errors;
     }
+    @ExceptionHandler(UserAlreadyKnownException.class)
+    public Map<String,String> handleUserAlreadyKnownException(UserAlreadyKnownException ex){
+        Map<String,String> errors= new HashMap<>();
+        errors.put("error",
+                ex.getLocalizedMessage());
+        return errors;
+    }
+    @ExceptionHandler(PasswordNotValidLengthException.class)
+    public Map<String,String> PasswordNotValidLengthException(PasswordNotValidLengthException ex){
+        Map<String,String> errors= new HashMap<>();
+        errors.put("error",
+                ex.getLocalizedMessage());
+        return errors;
+    }
+
 }
