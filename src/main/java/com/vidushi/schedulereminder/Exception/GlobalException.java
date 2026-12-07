@@ -48,5 +48,11 @@ public Map<String, String> handleValidationException(MethodArgumentNotValidExcep
                 ex.getLocalizedMessage());
         return errors;
     }
-
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public Map<String,String> InvalidCredentialsException(InvalidCredentialsException ex){
+        Map<String,String> errors= new HashMap<>();
+        errors.put("error",
+                ex.getLocalizedMessage());
+        return errors;
+    }
 }
