@@ -1,0 +1,154 @@
+
+import React, { useState } from "react";
+import "./auth.css";
+
+const API_URL = "http://localhost:8081";
+
+export default function Register({ onLoginClick }) {
+    const [form, setForm] = useState({
+        name: "",
+        email: "",
+        password: "",
+        confirmPassword: ""
+    });
+
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    function handleChange(e) {
+        setForm({ ...form, [e.target.name]: e.target.value });
+    }
+
+    async function handleSubmit(e) {
+        e.preventDefault();
+        setError("");
+        setSuccess("");
+
+        if (form.password !== form.confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
+
+        if (form.password.length < 8 || form.password.length > 64) {
+            setError("Password must contain 8–64 characters.");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/auth/register`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name: form.name,
+                    email: form.email,
+                    password: form.password
+                })
+            });
+
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(
+                    data.message || data.error || "Registration failed. Please try again."
+                );
+            }
+
+            setSuccess("Account created successfully! You can now log in.");
+            setForm({
+                name: "",
+                email: "",
+                password: "",
+                confirmPassword: ""
+            });
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <div className="auth-page">
+            <div className="auth-card">
+                <div className="auth-brand">
+                    <span className="auth-brand-icon">✦</span>
+                    <span>Schedule Reminder</span>
+                </div>
+
+                <div className="auth-heading">
+                    <p className="auth-eyebrow">GET STARTED</p>
+                    <h1>Create your account</h1>
+                    <p>Make space for what matters. Organize your day.</p>
+                </div>
+
+                <form onSubmit={handleSubmit} className="auth-form">
+                    <label htmlFor="name">Full name</label>
+                    <input
+                        id="name"
+                        name="name"
+                        type="text"
+                        placeholder="Your name"
+                        value={form.name}
+                        onChange={handleChange}
+                        minLength={4}
+                        maxLength={20}
+                        required
+                    />
+
+                    <label htmlFor="register-email">Email address</label>
+                    <input
+                        id="register-email"
+                        name="email"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={form.email}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <label htmlFor="register-password">Password</label>
+                    <input
+                        id="register-password"
+                        name="password"
+                        type="password"
+                        placeholder="Create a password"
+                        value={form.password}
+                        onChange={handleChange}
+                        minLength={8}
+                        maxLength={64}
+                        required
+                    />
+
+                    <label htmlFor="confirm-password">Confirm password</label>
+                    <input
+                        id="confirm-password"
+                        name="confirmPassword"
+                        type="password"
+                        placeholder="Enter your password again"
+                        value={form.confirmPassword}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    {error && <p className="auth-error">{error}</p>}
+                    {success && <p className="auth-success">{success}</p>}
+
+                    <button className="auth-button" type="submit" disabled={loading}>
+                        {loading ? "Creating account..." : "Create account"}
+                    </button>
+                </form>
+
+                <p className="auth-switch">
+                    Already have an account?{" "}
+                    <button type="button" onClick={onLoginClick}>
+                        Log in
+                    </button>
+                </p>
+            </div>
+        </div>
+    );
+}

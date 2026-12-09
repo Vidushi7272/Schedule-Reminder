@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import Login from './components/auth/login';
+import Register from './components/auth/register';
 
 const API = 'http://localhost:8081';
 
@@ -77,6 +79,45 @@ function allowed(v) {
 
 function App() {
 
+    const [authPage, setAuthPage] = useState(
+        sessionStorage.getItem('accessToken') ? 'app' : 'login'
+    );
+
+    const [user, setUser] = useState(() => {
+        try {
+            return JSON.parse(sessionStorage.getItem('user'));
+        } catch {
+            return null;
+        }
+    });
+
+    const handleLoginSuccess = (data) => {
+        sessionStorage.setItem('accessToken', data.token);
+        sessionStorage.setItem('tokenType', data.tokenType);
+        sessionStorage.setItem('user', JSON.stringify({
+            id: data.userId,
+            name: data.name,
+            role: data.role
+        }));
+
+        setUser({
+            id: data.userId,
+            name: data.name,
+            role: data.role
+        });
+
+        setAuthPage('app');
+    };
+
+    const handleLogout = () => {
+        sessionStorage.removeItem('accessToken');
+        sessionStorage.removeItem('tokenType');
+        sessionStorage.removeItem('user');
+
+        setUser(null);
+        setAuthPage('login');
+    };
+
     const weekDays = [
         'SUNDAY',
         'MONDAY',
@@ -94,10 +135,10 @@ function App() {
     const [entries, setEntries] = useState([]);
     const [notification, setNotification] = useState(null);
     useEffect(() => {
-        if ("Notification" in window && Notification.permission === "default") {
-            Notification.requestPermission();
+        if (authPage === 'app') {
+            load();
         }
-    }, []);
+    }, [authPage]);
 
     const [err, setErr] = useState('');
     const [loading, setLoading] = useState(true);
@@ -174,6 +215,22 @@ function App() {
         load();
     }, []);
 
+    if (authPage === 'login') {
+        return (
+            <Login
+                onLoginSuccess={handleLoginSuccess}
+                onRegisterClick={() => setAuthPage('register')}
+            />
+        );
+    }
+
+    if (authPage === 'register') {
+        return (
+            <Register
+                onLoginClick={() => setAuthPage('login')}
+            />
+        );
+    }
 
     return (
 
@@ -227,6 +284,14 @@ function App() {
                     <button onClick={load}>
                         ↻ Refresh
                     </button>
+
+                    <button onClick={handleLogout}>
+                        Log out
+                    </button>
+
+                    <small>
+                        Logged in as {user?.name || 'User'}
+                    </small>
 
                     <small>
                         API: localhost:8081
