@@ -6,13 +6,17 @@ import Register from './components/auth/register';
 
 const API = 'http://localhost:8081';
 
+
 async function api(path, opt = {}) {
+    const token = sessionStorage.getItem('accessToken');
+
     const r = await fetch(API + path, {
+        ...opt,
         headers: {
             'Content-Type': 'application/json',
-            ...(opt.headers || {})
-        },
-        ...opt
+            ...(opt.headers || {}),
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
     });
 
     const t = await r.text();
