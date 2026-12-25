@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import "./auth.css";
 
-const API_URL = "http://localhost:8081";
+const API_URL = "https://schedule-reminder-production-91748ffc.up.railway.app";
 
 function getErrorMessage(data, fallback) {
     if (data?.message) return data.message;
