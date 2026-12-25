@@ -23,6 +23,18 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
 
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [showDemo, setShowDemo] = useState(false);
+    const [copiedCredential, setCopiedCredential] = useState("");
+
+    async function copyDemoCredential(value, label) {
+        try {
+            await navigator.clipboard.writeText(value);
+            setCopiedCredential(label);
+            window.setTimeout(() => setCopiedCredential(""), 1800);
+        } catch {
+            setError("Clipboard access is unavailable. Please select and copy the credential.");
+        }
+    }
 
     function handleChange(e) {
         setForm({
@@ -142,6 +154,62 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
                     </button>
 
                 </form>
+
+                <section className="recruiter-demo" aria-label="Recruiter admin demo access">
+                    <div className="recruiter-demo-top">
+                        <span className="recruiter-demo-icon">✦</span>
+                        <span className="recruiter-demo-tag">RECRUITER ACCESS</span>
+                    </div>
+
+                    <h2>Explore the Admin Dashboard</h2>
+                    <p>
+                        Want to see the account management features? Sign in with the demo admin account.
+                    </p>
+
+                    <button
+                        type="button"
+                        className="recruiter-demo-toggle"
+                        onClick={() => setShowDemo(value => !value)}
+                        aria-expanded={showDemo}
+                    >
+                        {showDemo ? "Hide demo credentials" : "Reveal demo credentials"}
+                        <span>{showDemo ? "↑" : "↓"}</span>
+                    </button>
+
+                    {showDemo && (
+                        <div className="recruiter-demo-credentials">
+                            <div className="recruiter-credential">
+                                <div>
+                                    <small>EMAIL</small>
+                                    <strong>admin.demo.scheduler@gmail.com</strong>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => copyDemoCredential("admin.demo.scheduler@gmail.com", "email")}
+                                >
+                                    {copiedCredential === "email" ? "Copied!" : "Copy"}
+                                </button>
+                            </div>
+
+                            <div className="recruiter-credential">
+                                <div>
+                                    <small>PASSWORD</small>
+                                    <strong>RecruiterDemo@2026</strong>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => copyDemoCredential("RecruiterDemo@2026", "password")}
+                                >
+                                    {copiedCredential === "password" ? "Copied!" : "Copy"}
+                                </button>
+                            </div>
+
+                            <small className="recruiter-demo-note">
+                                Demo account · Admin dashboard · User management
+                            </small>
+                        </div>
+                    )}
+                </section>
 
                 <p className="auth-switch">
                     Don't have an account?{" "}
