@@ -4,7 +4,7 @@ import './styles.css';
 import Login from './components/auth/login.jsx';
 import Register from './components/auth/register.jsx';
 
-const API = 'http://localhost:8081';
+const API = 'https://schedule-reminder-production-91748ffc.up.railway.app';
 
 
 async function api(path, opt = {}) {
