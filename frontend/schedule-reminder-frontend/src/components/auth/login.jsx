@@ -157,7 +157,6 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
 
                 <section className="recruiter-demo" aria-label="Recruiter admin demo access">
                     <div className="recruiter-demo-top">
-                        <span className="recruiter-demo-icon">✦</span>
                         <span className="recruiter-demo-tag">RECRUITER ACCESS</span>
                     </div>
 
