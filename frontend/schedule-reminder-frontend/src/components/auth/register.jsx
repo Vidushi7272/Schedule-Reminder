@@ -4,6 +4,17 @@ import "./auth.css";
 
 const API_URL = "http://localhost:8081";
 
+function getErrorMessage(data, fallback) {
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+
+    if (data?.validationErrors) {
+        return Object.values(data.validationErrors).join(" ");
+    }
+
+    return fallback;
+}
+
 export default function Register({ onLoginClick }) {
     const [form, setForm] = useState({
         name: "",
@@ -17,11 +28,17 @@ export default function Register({ onLoginClick }) {
     const [loading, setLoading] = useState(false);
 
     function handleChange(e) {
-        setForm({ ...form, [e.target.name]: e.target.value });
+        setForm({
+            ...form,
+            [e.target.name]: e.target.value
+        });
+
+        setError("");
     }
 
     async function handleSubmit(e) {
         e.preventDefault();
+
         setError("");
         setSuccess("");
 
@@ -50,22 +67,39 @@ export default function Register({ onLoginClick }) {
                 })
             });
 
+            const result = await response.json().catch(() => ({}));
+
             if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
                 throw new Error(
-                    data.message || data.error || "Registration failed. Please try again."
+                    getErrorMessage(
+                        result,
+                        "Registration failed. Please try again."
+                    )
                 );
             }
 
-            setSuccess("Account created successfully! You can now log in.");
+            setSuccess(
+                result.message || "Account created successfully! Redirecting to login..."
+            );
+
             setForm({
                 name: "",
                 email: "",
                 password: "",
                 confirmPassword: ""
             });
+
+            // Return to login after showing the success message.
+            setTimeout(() => {
+                onLoginClick();
+            }, 1500);
+
         } catch (err) {
-            setError(err.message);
+            setError(
+                err instanceof TypeError
+                    ? "Cannot connect to the server. Please check your connection and try again."
+                    : err.message
+            );
         } finally {
             setLoading(false);
         }
@@ -74,8 +108,8 @@ export default function Register({ onLoginClick }) {
     return (
         <div className="auth-page">
             <div className="auth-card">
+
                 <div className="auth-brand">
-                    <span className="auth-brand-icon">✦</span>
                     <span>Schedule Reminder</span>
                 </div>
 
@@ -86,9 +120,13 @@ export default function Register({ onLoginClick }) {
                 </div>
 
                 <form onSubmit={handleSubmit} className="auth-form">
-                    <label htmlFor="name">Full name</label>
+
+                    <label htmlFor="register-name">
+                        Full name
+                    </label>
+
                     <input
-                        id="name"
+                        id="register-name"
                         name="name"
                         type="text"
                         placeholder="Your name"
@@ -96,10 +134,14 @@ export default function Register({ onLoginClick }) {
                         onChange={handleChange}
                         minLength={4}
                         maxLength={20}
+                        autoComplete="name"
                         required
                     />
 
-                    <label htmlFor="register-email">Email address</label>
+                    <label htmlFor="register-email">
+                        Email address
+                    </label>
+
                     <input
                         id="register-email"
                         name="email"
@@ -107,10 +149,14 @@ export default function Register({ onLoginClick }) {
                         placeholder="you@example.com"
                         value={form.email}
                         onChange={handleChange}
+                        autoComplete="email"
                         required
                     />
 
-                    <label htmlFor="register-password">Password</label>
+                    <label htmlFor="register-password">
+                        Password
+                    </label>
+
                     <input
                         id="register-password"
                         name="password"
@@ -120,10 +166,14 @@ export default function Register({ onLoginClick }) {
                         onChange={handleChange}
                         minLength={8}
                         maxLength={64}
+                        autoComplete="new-password"
                         required
                     />
 
-                    <label htmlFor="confirm-password">Confirm password</label>
+                    <label htmlFor="confirm-password">
+                        Confirm password
+                    </label>
+
                     <input
                         id="confirm-password"
                         name="confirmPassword"
@@ -131,23 +181,43 @@ export default function Register({ onLoginClick }) {
                         placeholder="Enter your password again"
                         value={form.confirmPassword}
                         onChange={handleChange}
+                        autoComplete="new-password"
                         required
                     />
 
-                    {error && <p className="auth-error">{error}</p>}
-                    {success && <p className="auth-success">{success}</p>}
+                    {error && (
+                        <p className="auth-error" role="alert">
+                            {error}
+                        </p>
+                    )}
 
-                    <button className="auth-button" type="submit" disabled={loading}>
+                    {success && (
+                        <p className="auth-success" role="status">
+                            {success}
+                        </p>
+                    )}
+
+                    <button
+                        className="auth-button"
+                        type="submit"
+                        disabled={loading || Boolean(success)}
+                    >
                         {loading ? "Creating account..." : "Create account"}
                     </button>
+
                 </form>
 
                 <p className="auth-switch">
                     Already have an account?{" "}
-                    <button type="button" onClick={onLoginClick}>
+                    <button
+                        type="button"
+                        onClick={onLoginClick}
+                        disabled={loading}
+                    >
                         Log in
                     </button>
                 </p>
+
             </div>
         </div>
     );

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import Login from './components/auth/login';
-import Register from './components/auth/register';
+import Login from './components/auth/login.jsx';
+import Register from './components/auth/register.jsx';
 
 const API = 'http://localhost:8081';
 
@@ -110,6 +110,7 @@ function App() {
             role: data.role
         });
 
+        setTab(data.role === 'ADMIN' ? 'admin' : 'dashboard');
         setAuthPage('app');
     };
 
@@ -140,9 +141,19 @@ function App() {
     const [notification, setNotification] = useState(null);
     useEffect(() => {
         if (authPage === 'app') {
-            load();
+            if (user?.role === 'ADMIN') {
+                setSubjects([]);
+                setReminders([]);
+                setEntries([]);
+                setErr('');
+                setLoading(false);
+                setTab('admin');
+            } else {
+                load();
+                setTab('dashboard');
+            }
         }
-    }, [authPage]);
+    }, [authPage, user?.role]);
 
     const [err, setErr] = useState('');
     const [loading, setLoading] = useState(true);
@@ -155,6 +166,12 @@ function App() {
 
     const load = async () => {
 
+        if (user?.role === 'ADMIN') {
+            setLoading(false);
+            setErr('');
+            return;
+        }
+
         setLoading(true);
         setErr('');
 
@@ -166,17 +183,13 @@ function App() {
                 api('/Entry')
             ]);
 
-            setSubjects(
-                Array.isArray(s) ? s : []
-            );
+            const subjectData = s?.data ?? s;
+            const reminderData = r?.data ?? r;
+            const entryData = t?.data ?? t;
 
-            setReminders(
-                Array.isArray(r) ? r : []
-            );
-
-            setEntries(
-                Array.isArray(t) ? t : []
-            );
+            setSubjects(Array.isArray(subjectData) ? subjectData : []);
+            setReminders(Array.isArray(reminderData) ? reminderData : []);
+            setEntries(Array.isArray(entryData) ? entryData : []);
 
         } catch (e) {
 
@@ -215,9 +228,8 @@ function App() {
         return () => clearInterval(interval);
     }, [reminders]);
 
-    useEffect(() => {
-        load();
-    }, []);
+    // User data is loaded after authentication. Admins use the separate admin dashboard.
+
 
     if (authPage === 'login') {
         return (
@@ -255,12 +267,15 @@ function App() {
                 </div>
 
 
-                {[
-                    ['dashboard', '⌂', 'Dashboard'],
-                    ['timetable', '▦', 'Timetable'],
-                    ['subjects', '◈', 'Subjects'],
-                    ['reminders', '◷', 'Reminders']
-                ].map(x => (
+                {(user?.role === 'ADMIN'
+                    ? [['admin', '⚙', 'Admin dashboard']]
+                    : [
+                        ['dashboard', '⌂', 'Dashboard'],
+                        ['timetable', '▦', 'Timetable'],
+                        ['subjects', '◈', 'Subjects'],
+                        ['reminders', '◷', 'Reminders']
+                    ]
+                ).map(x => (
 
                     <button
                         className={
@@ -297,6 +312,10 @@ function App() {
                         Logged in as {user?.name || 'User'}
                     </small>
 
+                    <small className="role-label">
+                        {user?.role || 'USER'} ACCOUNT
+                    </small>
+
                     <small>
                         API: localhost:8081
                     </small>
@@ -325,13 +344,15 @@ function App() {
                     <div>
 
                         <small>
-                            PERSONAL PLANNER
+                            {user?.role === 'ADMIN' ? 'ACCOUNT MANAGEMENT' : 'PERSONAL PLANNER'}
                         </small>
 
                         <h1>
                             {
                                 tab === 'dashboard'
                                     ? 'Good evening'
+                                    : tab === 'admin'
+                                        ? 'Admin dashboard'
                                     : tab[0].toUpperCase() +
                                     tab.slice(1)
                             }
@@ -364,7 +385,9 @@ function App() {
                 )}
 
 
-                {loading ? (
+                {user?.role === 'ADMIN' ? (
+                    <AdminDashboard currentUser={user} />
+                ) : loading ? (
 
                     <div className="empty">
                         Loading…
@@ -409,6 +432,136 @@ function App() {
 
             </main>
 
+        </div>
+    );
+}
+
+function AdminDashboard({ currentUser }) {
+    const [users, setUsers] = useState([]);
+    const [selectedUser, setSelectedUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [busyId, setBusyId] = useState(null);
+
+    const loadUsers = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const response = await api('/admin/users');
+            const list = Array.isArray(response) ? response : response?.data;
+            setUsers(Array.isArray(list) ? list : []);
+        } catch (e) {
+            setError(e.message || 'Could not load registered users.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadUsers();
+    }, []);
+
+    const viewUser = async (id) => {
+        try {
+            const response = await api(`/admin/users/${id}`);
+            setSelectedUser(response?.data ?? response);
+        } catch (e) {
+            setError(e.message || 'Could not load user details.');
+        }
+    };
+
+    const changeStatus = async (user) => {
+        const nextEnabled = !user.enabled;
+        const action = nextEnabled ? 'enable' : 'disable';
+        if (!window.confirm(`Are you sure you want to ${action} ${user.name}'s account?`)) return;
+
+        setBusyId(user.id);
+        setError('');
+        try {
+            const response = await api(
+                `/admin/users/${user.id}/status?enabled=${nextEnabled}`,
+                { method: 'PATCH' }
+            );
+            const updated = response?.data ?? response;
+            setUsers(previous => previous.map(item => item.id === user.id ? updated : item));
+            setSelectedUser(previous => previous?.id === user.id ? updated : previous);
+        } catch (e) {
+            setError(e.message || `Could not ${action} this account.`);
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const adminCount = users.filter(user => user.role === 'ADMIN').length;
+    const activeCount = users.filter(user => user.enabled).length;
+
+    return (
+        <div className="admin-page">
+            <section className="admin-welcome">
+                <div>
+                    <small>ADMINISTRATION</small>
+                    <h2>Welcome, {currentUser?.name || 'Admin'}.</h2>
+                    <p>Manage registered accounts and monitor account access.</p>
+                </div>
+                <span className="admin-mark">⚙</span>
+            </section>
+
+            <div className="admin-stats">
+                <div className="admin-stat"><small>Total accounts</small><strong>{users.length}</strong></div>
+                <div className="admin-stat"><small>Active accounts</small><strong>{activeCount}</strong></div>
+                <div className="admin-stat"><small>Administrators</small><strong>{adminCount}</strong></div>
+            </div>
+
+            {error && <div className="error"><b>Admin action failed</b><span>{error}</span></div>}
+
+            <section className="panel admin-users-panel">
+                <div className="sect">
+                    <div><h3>Registered users</h3><small className="admin-subtitle">View account details and manage access.</small></div>
+                    <button type="button" onClick={loadUsers}>↻ Refresh</button>
+                </div>
+
+                {loading ? <div className="empty">Loading registered users…</div> : users.length === 0 ? (
+                    <div className="empty">No registered users found.</div>
+                ) : (
+                    <div className="admin-table-wrap">
+                        <table className="admin-table">
+                            <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody>
+                                {users.map(user => (
+                                    <tr key={user.id}>
+                                        <td><strong>{user.name}</strong><small>{user.email}</small></td>
+                                        <td><span className={`admin-role ${user.role === 'ADMIN' ? 'is-admin' : ''}`}>{user.role}</span></td>
+                                        <td><span className={`admin-status ${user.enabled ? 'enabled' : 'disabled'}`}>{user.enabled ? 'Active' : 'Disabled'}</span></td>
+                                        <td>
+                                            <div className="admin-actions">
+                                                <button type="button" onClick={() => viewUser(user.id)}>View</button>
+                                                {user.id !== currentUser?.id && (
+                                                    <button type="button" className={user.enabled ? 'danger-action' : 'enable-action'} disabled={busyId === user.id} onClick={() => changeStatus(user)}>
+                                                        {busyId === user.id ? 'Saving…' : user.enabled ? 'Disable' : 'Enable'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+
+            {selectedUser && (
+                <section className="panel admin-detail-panel">
+                    <div className="sect"><h3>Account details</h3><button type="button" onClick={() => setSelectedUser(null)}>Close</button></div>
+                    <div className="admin-detail-grid">
+                        <div><small>Name</small><strong>{selectedUser.name}</strong></div>
+                        <div><small>Email</small><strong>{selectedUser.email}</strong></div>
+                        <div><small>Role</small><strong>{selectedUser.role}</strong></div>
+                        <div><small>Account status</small><strong>{selectedUser.enabled ? 'Active' : 'Disabled'}</strong></div>
+                        <div><small>User ID</small><strong>#{selectedUser.id}</strong></div>
+                    </div>
+                </section>
+            )}
         </div>
     );
 }
@@ -814,17 +967,12 @@ function Reminders({
     const fresh = () => ({
         title: '',
         description: '',
-        deadline:
-            new Date(
-                Date.now() + 2 * 3600000
-            )
-                .toISOString()
-                .slice(0, 16),
+        deadline: new Date(
+            Date.now() + 2 * 3600000
+        ).toISOString().slice(0, 16),
         repeatType: 'ONCE',
-        subjectId:
-            subjects[0]?.id || ''
+        subjectId: subjects[0]?.id ?? ''
     });
-
 
     const [f, setF] =
         useState(fresh);
@@ -1276,6 +1424,7 @@ function Reminders({
    TIMETABLE
 ========================= */
 
+
 function Timetable({
                        entries,
                        subjects,
@@ -1284,15 +1433,9 @@ function Timetable({
                        day,
                        setDay
                    }) {
-
     const days = [
-        'MONDAY',
-        'TUESDAY',
-        'WEDNESDAY',
-        'THURSDAY',
-        'FRIDAY',
-        'SATURDAY',
-        'SUNDAY'
+        'MONDAY', 'TUESDAY', 'WEDNESDAY',
+        'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'
     ];
 
     const [showForm, setShowForm] = useState(false);
@@ -1301,67 +1444,57 @@ function Timetable({
 
     const fresh = () => ({
         subjectId: subjects[0]?.id || '',
-        day: day,
+        day,
         startTime: '',
         endTime: ''
     });
 
     const [form, setForm] = useState(fresh);
 
+    // Resolve the subject ID from either response format.
+    const getSubjectId = (entry) =>
+        entry.subjectId ??
+        entry.subject?.id ??
+        entry.subject?.subjectId ??
+        null;
+
+    // Find the matching subject from the loaded subjects list.
+    const getSubject = (entry) => {
+        const id = getSubjectId(entry);
+
+        return subjects.find(
+            s => String(s.id) === String(id)
+        ) || entry.subject || null;
+    };
+
     const rows = entries
-        .filter(
-            e =>
-                String(e.day).toUpperCase() === day
-        )
-        .sort(
-            (a, b) =>
-                String(a.startTime).localeCompare(
-                    String(b.startTime)
-                )
+        .filter(e => String(e.day).toUpperCase() === day)
+        .sort((a, b) =>
+            String(a.startTime).localeCompare(String(b.startTime))
         );
 
-
     const openAdd = () => {
-
         setEdit(null);
-
-        setForm({
-            subjectId: subjects[0]?.id || '',
-            day: day,
-            startTime: '',
-            endTime: ''
-        });
-
+        setForm(fresh());
         setMsg('');
         setShowForm(true);
     };
 
-
     const openEdit = (entry) => {
-
         setEdit(entry.id);
 
         setForm({
-            subjectId:
-                entry.subject?.id || '',
-
-            day:
-            entry.day,
-
-            startTime:
-                entry.startTime?.slice(0, 5) || '',
-
-            endTime:
-                entry.endTime?.slice(0, 5) || ''
+            subjectId: getSubjectId(entry) ?? '',
+            day: entry.day,
+            startTime: entry.startTime?.slice(0, 5) || '',
+            endTime: entry.endTime?.slice(0, 5) || ''
         });
 
         setMsg('');
         setShowForm(true);
     };
 
-
     const save = async (e) => {
-
         e.preventDefault();
 
         if (!form.subjectId) {
@@ -1370,154 +1503,82 @@ function Timetable({
         }
 
         if (!form.startTime || !form.endTime) {
-            setMsg(
-                'Please enter both start and end time.'
-            );
+            setMsg('Please enter both start and end time.');
             return;
         }
 
         if (form.startTime >= form.endTime) {
-            setMsg(
-                'End time must be after start time.'
-            );
+            setMsg('End time must be after start time.');
             return;
         }
 
         try {
-
             const body = {
-
-                day:
-                form.day,
-
-                startTime:
-                    form.startTime + ':00',
-
-                endTime:
-                    form.endTime + ':00',
-
+                day: form.day,
+                startTime: form.startTime + ':00',
+                endTime: form.endTime + ':00',
                 subject: {
-                    id:
-                        Number(form.subjectId)
+                    id: Number(form.subjectId)
                 }
             };
 
-
             await api(
-                edit
-                    ? `/Entry/${edit}`
-                    : '/Entry',
+                edit ? `/Entry/${edit}` : '/Entry',
                 {
-                    method:
-                        edit
-                            ? 'PUT'
-                            : 'POST',
-
-                    body:
-                        JSON.stringify(body)
+                    method: edit ? 'PUT' : 'POST',
+                    body: JSON.stringify(body)
                 }
-            );
-
-
-            setMsg(
-                edit
-                    ? 'Routine updated.'
-                    : 'Routine added.'
             );
 
             setShowForm(false);
             setEdit(null);
+            setMsg(edit ? 'Routine updated.' : 'Routine added.');
 
             await reload();
-
         } catch (e) {
-
             setMsg(e.message);
-
         }
     };
-
 
     const deleteOne = async (id) => {
-
-        if (!window.confirm(
-            'Delete this routine?'
-        )) {
-            return;
-        }
+        if (!window.confirm('Delete this routine?')) return;
 
         try {
-
-            await api(
-                `/Entry/${id}`,
-                {
-                    method: 'DELETE'
-                }
-            );
+            await api(`/Entry/${id}`, {
+                method: 'DELETE'
+            });
 
             await reload();
-
-            setMsg(
-                'Routine deleted.'
-            );
-
+            setMsg('Routine deleted.');
         } catch (e) {
-
             setMsg(e.message);
-
         }
     };
-
 
     const deleteAll = async () => {
-
         if (!entries.length) {
-
-            setMsg(
-                'There are no routines to delete.'
-            );
-
+            setMsg('There are no routines to delete.');
             return;
         }
 
-        if (!window.confirm(
-            'Delete ALL timetable routines?'
-        )) {
-            return;
-        }
+        if (!window.confirm('Delete ALL timetable routines?')) return;
 
         try {
-
-            await api(
-                '/Entry/all',
-                {
-                    method: 'DELETE'
-                }
-            );
+            await api('/Entry/all', {
+                method: 'DELETE'
+            });
 
             await reload();
-
-            setMsg(
-                'All routines deleted.'
-            );
-
+            setMsg('All routines deleted.');
         } catch (e) {
-
             setMsg(e.message);
-
         }
     };
 
-
     return (
-
         <div>
-
             <div className="sect">
-
-                <h3>
-                    Timetable
-                </h3>
+                <h3>Timetable</h3>
 
                 <button
                     type="button"
@@ -1526,50 +1587,32 @@ function Timetable({
                 >
                     Delete All
                 </button>
-
             </div>
 
-
             <div className="days">
-
                 {days.map(d => (
-
                     <button
                         type="button"
-                        className={
-                            d === day
-                                ? 'active'
-                                : ''
-                        }
+                        className={d === day ? 'active' : ''}
                         onClick={() => {
-
                             setDay(d);
 
                             if (!showForm) {
-
                                 setForm(f => ({
                                     ...f,
                                     day: d
                                 }));
-
                             }
-
                         }}
                         key={d}
                     >
                         {d.slice(0, 3)}
                     </button>
-
                 ))}
-
             </div>
 
-
             <div className="sect">
-
-                <h3>
-                    {day}
-                </h3>
+                <h3>{day}</h3>
 
                 <button
                     type="button"
@@ -1577,70 +1620,37 @@ function Timetable({
                 >
                     + Add Routine
                 </button>
-
             </div>
 
-
             {showForm && (
-
-                <section
-                    className="panel"
-                    style={{
-                        marginBottom: '18px'
-                    }}
-                >
-
-                    <h3>
-                        {
-                            edit
-                                ? 'Edit Routine'
-                                : 'Add Routine'
-                        }
-                    </h3>
-
+                <section className="panel">
+                    <h3>{edit ? 'Edit Routine' : 'Add Routine'}</h3>
 
                     <form onSubmit={save}>
-
                         <label>
-
                             Subject
 
                             <select
                                 required
-                                value={
-                                    form.subjectId
-                                }
+                                value={form.subjectId}
                                 onChange={e =>
                                     setForm({
                                         ...form,
-                                        subjectId:
-                                        e.target.value
+                                        subjectId: e.target.value
                                     })
                                 }
                             >
-
-                                <option value="">
-                                    Select subject
-                                </option>
+                                <option value="">Select subject</option>
 
                                 {subjects.map(s => (
-
-                                    <option
-                                        key={s.id}
-                                        value={s.id}
-                                    >
+                                    <option key={s.id} value={s.id}>
                                         {s.title}
                                     </option>
-
                                 ))}
-
                             </select>
-
                         </label>
 
-
                         <label>
-
                             Day
 
                             <select
@@ -1648,289 +1658,165 @@ function Timetable({
                                 onChange={e =>
                                     setForm({
                                         ...form,
-                                        day:
-                                        e.target.value
+                                        day: e.target.value
                                     })
                                 }
                             >
-
                                 {days.map(d => (
-
-                                    <option
-                                        key={d}
-                                        value={d}
-                                    >
+                                    <option key={d} value={d}>
                                         {d}
                                     </option>
-
                                 ))}
-
                             </select>
-
                         </label>
 
-
                         <label>
-
                             Start time
 
                             <input
                                 type="time"
                                 required
-                                value={
-                                    form.startTime
-                                }
+                                value={form.startTime}
                                 onChange={e =>
                                     setForm({
                                         ...form,
-                                        startTime:
-                                        e.target.value
+                                        startTime: e.target.value
                                     })
                                 }
                             />
-
                         </label>
 
-
                         <label>
-
                             End time
 
                             <input
                                 type="time"
                                 required
-                                value={
-                                    form.endTime
-                                }
+                                value={form.endTime}
                                 onChange={e =>
                                     setForm({
                                         ...form,
-                                        endTime:
-                                        e.target.value
+                                        endTime: e.target.value
                                     })
                                 }
                             />
-
                         </label>
 
-
-                        <button
-                            type="submit"
-                            className="primary"
-                        >
-                            {
-                                edit
-                                    ? 'Save Changes'
-                                    : 'Add Routine'
-                            }
+                        <button type="submit" className="primary">
+                            {edit ? 'Save Changes' : 'Add Routine'}
                         </button>
-
 
                         <button
                             type="button"
                             onClick={() => {
-
                                 setShowForm(false);
                                 setEdit(null);
-
+                                setMsg('');
                             }}
                         >
                             Cancel
                         </button>
 
-
-                        {msg && (
-                            <small>
-                                {msg}
-                            </small>
-                        )}
-
+                        {msg && <small>{msg}</small>}
                     </form>
-
                 </section>
-
             )}
 
-
-            {rows.length ? (
-
+            {!rows.length ? (
+                <div className="empty">
+                    No routines scheduled for {day}.
+                </div>
+            ) : (
                 <div className="timeline">
-
                     {rows.map(e => {
+                        const subject = getSubject(e);
+                        const subjectId = getSubjectId(e);
 
-                        const subject =
-                            subjects.find(
-                                s =>
-                                    String(s.id) ===
-                                    String(
-                                        e.subject?.id
-                                    )
+                        const subjectReminders = reminders
+                            .filter(r => {
+                                const reminderSubjectId =
+                                    r.subjectId ??
+                                    r.subject?.id ??
+                                    null;
+
+                                return (
+                                    String(reminderSubjectId) ===
+                                    String(subjectId)
+                                );
+                            })
+                            .filter(r => !r.completed)
+                            .sort((a, b) =>
+                                new Date(a.deadline) -
+                                new Date(b.deadline)
                             );
 
-
-                        const subjectReminders =
-                            reminders
-                                .filter(r => {
-
-                                    const reminderSubjectId =
-                                        r.subject?.id ??
-                                        r.subjectId;
-
-                                    return (
-                                        String(
-                                            reminderSubjectId
-                                        ) ===
-                                        String(
-                                            subject?.id
-                                        )
-                                    );
-
-                                })
-                                .filter(
-                                    r =>
-                                        !r.completed
-                                )
-                                .sort(
-                                    (a, b) =>
-                                        new Date(
-                                            a.deadline
-                                        ) -
-                                        new Date(
-                                            b.deadline
-                                        )
-                                );
-
-
                         return (
-
-                            <div
-                                className="time"
-                                key={e.id}
-                            >
-
+                            <div className="time" key={e.id}>
                                 <time>
-
-                                    {e.startTime?.slice(
-                                        0,
-                                        5
-                                    )}
+                                    {e.startTime?.slice(0, 5)}
 
                                     <small>
-
-                                        {e.endTime?.slice(
-                                            0,
-                                            5
-                                        )}
-
+                                        {e.endTime?.slice(0, 5)}
                                     </small>
-
                                 </time>
-
 
                                 <div
                                     className="routine-info"
                                     style={{
                                         borderLeftColor:
-                                            subject?.color ||
-                                            '#7161e8'
+                                            subject?.color || '#315b43'
                                     }}
                                 >
-
                                     <b>
-                                        {
-                                            subject?.title ||
-                                            e.subject?.title ||
-                                            'Unknown Subject'
-                                        }
+                                        {subject?.title || 'Unknown Subject'}
                                     </b>
 
-
                                     {subjectReminders.length > 0 && (
-
                                         <div className="subject-reminders">
+                                            <strong>Upcoming reminders</strong>
 
-                                            <strong>
-                                                Upcoming reminders
-                                            </strong>
+                                            {subjectReminders.map(r => (
+                                                <div
+                                                    className="subject-reminder"
+                                                    key={r.id}
+                                                >
+                                                    <span>{r.title}</span>
 
-
-                                            {subjectReminders.map(
-                                                r => (
-
-                                                    <div
-                                                        className="subject-reminder"
-                                                        key={r.id}
-                                                    >
-
-                                                        <span>
-                                                            {r.title}
-                                                        </span>
-
-                                                        <small>
-                                                            {fmt(
-                                                                r.deadline
-                                                            )}
-                                                        </small>
-
-                                                    </div>
-
-                                                )
-                                            )}
-
+                                                    <small>
+                                                        {fmt(r.deadline)}
+                                                    </small>
+                                                </div>
+                                            ))}
                                         </div>
-
                                     )}
 
-
                                     <div className="actions">
-
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                openEdit(e)
-                                            }
+                                            onClick={() => openEdit(e)}
                                         >
                                             Edit
                                         </button>
 
-
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                deleteOne(
-                                                    e.id
-                                                )
-                                            }
+                                            onClick={() => deleteOne(e.id)}
                                         >
                                             Delete
                                         </button>
-
                                     </div>
-
                                 </div>
-
                             </div>
-
                         );
-
                     })}
-
                 </div>
-
-            ) : (
-
-                <div className="empty">
-
-                    No routines found for{' '}
-                    {day.toLowerCase()}.
-
-                </div>
-
             )}
 
+            {msg && !showForm && <p className="error">{msg}</p>}
         </div>
     );
 }
+
 
 
 createRoot(

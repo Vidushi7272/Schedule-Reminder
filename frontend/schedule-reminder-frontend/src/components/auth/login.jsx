@@ -4,6 +4,17 @@ import "./auth.css";
 
 const API_URL = "http://localhost:8081";
 
+function getErrorMessage(data, fallback) {
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+
+    if (data?.validationErrors) {
+        return Object.values(data.validationErrors).join(" ");
+    }
+
+    return fallback;
+}
+
 export default function Login({ onRegisterClick, onLoginSuccess }) {
     const [form, setForm] = useState({
         email: "",
@@ -14,7 +25,12 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
     const [loading, setLoading] = useState(false);
 
     function handleChange(e) {
-        setForm({ ...form, [e.target.name]: e.target.value });
+        setForm({
+            ...form,
+            [e.target.name]: e.target.value
+        });
+
+        setError("");
     }
 
     async function handleSubmit(e) {
@@ -31,29 +47,35 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
                 body: JSON.stringify(form)
             });
 
-            const data = await response.json().catch(() => ({}));
+            const result = await response.json().catch(() => ({}));
 
             if (!response.ok) {
                 throw new Error(
-                    data.message || data.error || "Invalid email or password."
+                    getErrorMessage(
+                        result,
+                        "Unable to log in. Please try again."
+                    )
                 );
             }
 
-            if (!data.token) {
-                throw new Error("Login response did not contain an access token.");
+            // Backend wraps the actual login data inside "data".
+            const authData = result.data;
+
+            if (!authData?.token) {
+                throw new Error(
+                    "Login succeeded, but the server did not return an access token."
+                );
             }
 
-            sessionStorage.setItem("accessToken", data.token);
-            sessionStorage.setItem("tokenType", data.tokenType || "Bearer");
-            sessionStorage.setItem("user", JSON.stringify({
-                userId: data.userId,
-                name: data.name,
-                role: data.role
-            }));
+            // App handles storing the token and updating authentication state.
+            onLoginSuccess(authData);
 
-            onLoginSuccess(data);
         } catch (err) {
-            setError(err.message);
+            setError(
+                err instanceof TypeError
+                    ? "Cannot connect to the server. Please check your connection and try again."
+                    : err.message
+            );
         } finally {
             setLoading(false);
         }
@@ -62,8 +84,8 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
     return (
         <div className="auth-page">
             <div className="auth-card">
+
                 <div className="auth-brand">
-                    <span className="auth-brand-icon">✦</span>
                     <span>Schedule Reminder</span>
                 </div>
 
@@ -74,7 +96,11 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
                 </div>
 
                 <form onSubmit={handleSubmit} className="auth-form">
-                    <label htmlFor="login-email">Email address</label>
+
+                    <label htmlFor="login-email">
+                        Email address
+                    </label>
+
                     <input
                         id="login-email"
                         name="email"
@@ -82,10 +108,14 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
                         placeholder="you@example.com"
                         value={form.email}
                         onChange={handleChange}
+                        autoComplete="email"
                         required
                     />
 
-                    <label htmlFor="login-password">Password</label>
+                    <label htmlFor="login-password">
+                        Password
+                    </label>
+
                     <input
                         id="login-password"
                         name="password"
@@ -93,22 +123,37 @@ export default function Login({ onRegisterClick, onLoginSuccess }) {
                         placeholder="Enter your password"
                         value={form.password}
                         onChange={handleChange}
+                        autoComplete="current-password"
                         required
                     />
 
-                    {error && <p className="auth-error">{error}</p>}
+                    {error && (
+                        <p className="auth-error" role="alert">
+                            {error}
+                        </p>
+                    )}
 
-                    <button className="auth-button" type="submit" disabled={loading}>
+                    <button
+                        className="auth-button"
+                        type="submit"
+                        disabled={loading}
+                    >
                         {loading ? "Logging in..." : "Log in"}
                     </button>
+
                 </form>
 
                 <p className="auth-switch">
                     Don't have an account?{" "}
-                    <button type="button" onClick={onRegisterClick}>
+                    <button
+                        type="button"
+                        onClick={onRegisterClick}
+                        disabled={loading}
+                    >
                         Create an account
                     </button>
                 </p>
+
             </div>
         </div>
     );

@@ -76,15 +76,16 @@ public class JWTService {
     }
     public Role extractRole(Claims claims) {
         try {
-            return Role.valueOf(claims.get("role", String.class));
-        }
-        catch(IllegalArgumentException e){
+            String role = claims.get("role", String.class);
+
+            if (role == null) {
+                throw new IllegalArgumentException("Role claim is missing");
+            }
+
+            return Role.valueOf(role);
+
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid role in JWT token");
         }
-        //The Claims object stores JWT claims. Its get() method has an overloaded version that accepts:
-        //- The claim name.
-        //- The expected Java type.
-        //"Get the claim named role and give me its value as a String."
-        //valueOf() is a built-in Java method used to convert a String into an enum constant.
     }
 }

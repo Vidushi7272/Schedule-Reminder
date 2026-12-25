@@ -4,23 +4,31 @@ import jakarta.persistence.*;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+
 @Entity
 public class timeTableEntry {
-    public Long getId() {
-        return id;
-    }
 
     @Id
-    @GeneratedValue(strategy= GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "day_of_week")
     private DayOfWeek day;
 
-    public Subject getSubject() {
-        return subject;
+    private LocalTime startTime;
+
+    private LocalTime endTime;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "subject_id", nullable = false)
+    private Subject subject;
+
+    public timeTableEntry() {
     }
 
-    public void setSubject(Subject subject) {
-        this.subject = subject;
+    public Long getId() {
+        return id;
     }
 
     public DayOfWeek getDay() {
@@ -47,8 +55,11 @@ public class timeTableEntry {
         this.endTime = endTime;
     }
 
-    private LocalTime startTime;
-    private LocalTime endTime;
-    @ManyToOne
-    private Subject subject;
+    public Subject getSubject() {
+        return subject;
+    }
+
+    public void setSubject(Subject subject) {
+        this.subject = subject;
+    }
 }

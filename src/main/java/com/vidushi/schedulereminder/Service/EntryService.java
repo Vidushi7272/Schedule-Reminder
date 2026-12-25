@@ -1,8 +1,12 @@
+
 package com.vidushi.schedulereminder.Service;
 
+import com.vidushi.schedulereminder.DTO.TimetableEntryResponseDTO;
+import com.vidushi.schedulereminder.Module.Subject;
 import com.vidushi.schedulereminder.Module.timeTableEntry;
 import com.vidushi.schedulereminder.Repository.SubjectRepo;
 import com.vidushi.schedulereminder.Repository.timeTableEntryRepo;
+
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -11,50 +15,87 @@ import java.util.List;
 
 @Service
 public class EntryService {
-    timeTableEntryRepo repo;
-    SubjectRepo repo2;
-    public EntryService (timeTableEntryRepo repo, SubjectRepo repo2){
-        this.repo2=repo2;
-        this.repo=repo;
+
+    private final timeTableEntryRepo repo;
+    private final SubjectRepo repo2;
+
+    public EntryService(timeTableEntryRepo repo, SubjectRepo repo2) {
+        this.repo = repo;
+        this.repo2 = repo2;
     }
 
-    public timeTableEntry create(timeTableEntry entry){
-    if (entry.getSubject() == null) {
+    private TimetableEntryResponseDTO convertToDTO(timeTableEntry entry) {
+        return new TimetableEntryResponseDTO(
+                entry.getId(),
+                entry.getDay(),
+                entry.getStartTime(),
+                entry.getEndTime(),
+                entry.getSubject().getId()
+        );
+    }
+
+    public TimetableEntryResponseDTO create(timeTableEntry entry, Long userId) {
+
+        if (entry.getSubject() == null || entry.getSubject().getId() == null) {
             throw new IllegalArgumentException("Subject cannot be null");
         }
-    if(!repo2.existsById(entry.getSubject().getId())) {
-        throw new IllegalArgumentException("Subject does not exist");
-    }
-    return repo.save(entry);
-    }
-    public List<timeTableEntry> getAll() {
-        return repo.findAll();
+
+        Subject subject = repo2.findByIdAndUser_Id(
+                entry.getSubject().getId(), userId
+        ).orElseThrow(() -> new EntityNotFoundException("Subject not found"));
+
+        entry.setSubject(subject);
+
+        return convertToDTO(repo.save(entry));
     }
 
-    public List<timeTableEntry> getByDay(DayOfWeek day){
-    return repo.findByDayOrderByStartTime(day);
+    public List<TimetableEntryResponseDTO> getAll(Long userId) {
+        return repo.findAllBySubject_User_Id(userId)
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
     }
 
-    public timeTableEntry update(Long id, timeTableEntry entry) {
-        timeTableEntry e=repo.findById(id).orElseThrow(()-> new EntityNotFoundException("This Entry is invalid and does not exist!"));
-        if (entry.getSubject() == null) {
+    public List<TimetableEntryResponseDTO> getByDay(DayOfWeek day, Long userId) {
+        return repo.findByDayAndSubject_User_IdOrderByStartTime(day, userId)
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
+    }
+
+    public TimetableEntryResponseDTO update(
+            Long id, timeTableEntry entry, Long userId) {
+
+        timeTableEntry e = repo.findByIdAndSubject_User_Id(id, userId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Timetable entry not found"));
+
+        if (entry.getSubject() == null || entry.getSubject().getId() == null) {
             throw new IllegalArgumentException("Subject cannot be null");
         }
-        if(!repo2.existsById(entry.getSubject().getId())) {
-            throw new IllegalArgumentException("Subject does not exist");
-        }
+
+        Subject subject = repo2.findByIdAndUser_Id(
+                entry.getSubject().getId(), userId
+        ).orElseThrow(() -> new EntityNotFoundException("Subject not found"));
+
         e.setEndTime(entry.getEndTime());
         e.setStartTime(entry.getStartTime());
-        e.setSubject(entry.getSubject());
+        e.setSubject(subject);
         e.setDay(entry.getDay());
-        return repo.save(e);
+
+        return convertToDTO(repo.save(e));
     }
 
-    public void delete(Long id) {
-        timeTableEntry e=repo.findById(id).orElseThrow(()-> new EntityNotFoundException("This Entry is invalid and does not exist!"));
-        repo.deleteById(id);
+    public void delete(Long id, Long userId) {
+
+        timeTableEntry e = repo.findByIdAndSubject_User_Id(id, userId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Timetable entry not found"));
+
+        repo.delete(e);
     }
-    public void deleteAll() {
-        repo.deleteAll();
+
+    public void deleteAll(Long userId) {
+        repo.deleteAllBySubject_User_Id(userId);
     }
 }

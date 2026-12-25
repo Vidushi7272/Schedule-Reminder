@@ -1,7 +1,6 @@
 package com.vidushi.schedulereminder.Module;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDateTime;
@@ -17,12 +16,9 @@ public class Reminder {
 
     private String description;
 
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
     private LocalDateTime createdAt;
-    @NotNull(message="Deadline should not be null")
+
+    @NotNull(message = "Deadline should not be null")
     private LocalDateTime deadline;
 
     private LocalDateTime nextReminderTime;
@@ -30,22 +26,15 @@ public class Reminder {
     @Enumerated(EnumType.STRING)
     private RepeatType repeatType;
 
-    public Subject getSubject() {
-        return subject;
-    }
-
-    public void setSubject(Subject subject) {
-        this.subject = subject;
-    }
-
-    @ManyToOne
-    @JoinColumn(name="subject_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "subject_id", nullable = false)
     private Subject subject;
 
     private boolean completed = false;
 
     public Reminder() {
     }
+
     public Long getId() {
         return id;
     }
@@ -70,6 +59,10 @@ public class Reminder {
         return createdAt;
     }
 
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
     public LocalDateTime getDeadline() {
         return deadline;
     }
@@ -92,6 +85,14 @@ public class Reminder {
 
     public void setRepeatType(RepeatType repeatType) {
         this.repeatType = repeatType;
+    }
+
+    public Subject getSubject() {
+        return subject;
+    }
+
+    public void setSubject(Subject subject) {
+        this.subject = subject;
     }
 
     public boolean isCompleted() {

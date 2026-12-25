@@ -1,6 +1,8 @@
+
 package com.vidushi.schedulereminder.Security;
 
-import com.vidushi.schedulereminder.Module.Role;
+import com.vidushi.schedulereminder.Module.User;
+import com.vidushi.schedulereminder.Repository.UserRepository;
 import com.vidushi.schedulereminder.Service.JWTService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -18,41 +20,100 @@ import java.io.IOException;
 import java.util.List;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-    private final JWTService service;
 
-    public JwtAuthenticationFilter(JWTService service) {
+    private final JWTService service;
+    private final UserRepository userRepository;
+
+    public JwtAuthenticationFilter(
+            JWTService service,
+            UserRepository userRepository
+    ) {
         this.service = service;
+        this.userRepository = userRepository;
     }
 
-    //OncePerRequestFilter - helps us create a filter that runs once per request dispatch, rather than being invoked repeatedly during the same dispatch.
-    //we're telling Spring that this class will intercept HTTP requests as part of the filter chain.
+    // Skip JWT validation for public authentication endpoints.
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+
+        String path = request.getServletPath();
+
+        return request.getMethod().equals("POST") &&
+                (path.equals("/auth/register") ||
+                        path.equals("/auth/login"));
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-    //doFilterInternal - is the core method where you write your custom request-interception logic inside a filter
-        //HttpServletRequest request - Represents the incoming HTTP request
-        String AuthHeader= request.getHeader("Authorization");
-        if (AuthHeader != null && AuthHeader.startsWith("Bearer ")) {
-            String token = AuthHeader.substring(7);
+
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+
+            String token = authHeader.substring(7);
+
             try {
                 Claims claims = service.extractClaims(token);
+
                 Long userId = service.extractUserId(claims);
-                Role role = service.extractRole(claims);
-                Authentication authentication = new UsernamePasswordAuthenticationToken(userId, null, List.of(new SimpleGrantedAuthority("Role_"+role.name())));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-                //SecurityContextHolder - Accesses the current security context
-                //getContext() - Retrieves the current SecurityContext
-                //setAuthentication() - Stores our Authentication object in it
+
+                // Fetch the latest user information from the database.
+                User user = userRepository.findById(userId)
+                        .orElse(null);
+
+                // Reject deleted or disabled accounts.
+                if (user == null || !user.isEnabled()) {
+                    rejectRequest(response,
+                            "Account is disabled or does not exist");
+                    return;
+                }
+
+                // Use the current database role.
+                Authentication authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                userId,
+                                null,
+                                List.of(
+                                        new SimpleGrantedAuthority(
+                                                "ROLE_" + user.getRole().name()
+                                        )
+                                )
+                        );
+
+                if (SecurityContextHolder.getContext()
+                        .getAuthentication() == null) {
+
+                    SecurityContextHolder.getContext()
+                            .setAuthentication(authentication);
+                }
+
             } catch (JwtException | IllegalArgumentException e) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                //SC_UNAUTHORIZED - A predefined constant representing HTTP 401
+
+                SecurityContextHolder.clearContext();
+
+                rejectRequest(response,
+                        "Invalid or expired JWT token");
                 return;
             }
         }
+
         filterChain.doFilter(request, response);
-        //filterChain.doFilter(request, response); - I've finished processing this request. Pass it to the next filter in the chain
-}
+    }
+
+    private void rejectRequest(
+            HttpServletResponse response,
+            String message
+    ) throws IOException {
+
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+
+        response.getWriter().write(
+                "{\"error\":\"" + message + "\"}"
+        );
+    }
 }
