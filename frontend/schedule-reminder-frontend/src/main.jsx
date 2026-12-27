@@ -666,6 +666,32 @@ function Dashboard({
             </section>
 
 
+            <section className="workflow-guide" aria-label="How subjects and reminders work">
+                <div className="workflow-guide-heading">
+                    <span className="workflow-step-label">QUICK START</span>
+                    <h3>Set up your reminders in 2 steps</h3>
+                    <p>Every reminder belongs to a subject. Create a subject first, then attach reminders to it.</p>
+                </div>
+                <div className="workflow-steps">
+                    <div className="workflow-step">
+                        <span className="workflow-number">1</span>
+                        <div>
+                            <strong>Create a subject</strong>
+                            <small>For example: DAA, DBMS, Gym or Personal.</small>
+                            <button type="button" onClick={() => setTab('subjects')}>Go to Subjects →</button>
+                        </div>
+                    </div>
+                    <div className="workflow-step">
+                        <span className="workflow-number">2</span>
+                        <div>
+                            <strong>Add a reminder</strong>
+                            <small>Choose the subject, set a deadline and select a repeat option.</small>
+                            <button type="button" onClick={() => setTab('reminders')}>Create a reminder →</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <div className="stats">
 
                 {[
