@@ -310,3 +310,11 @@
         padding: 16px;
     }
 }
+
+
+.auth-password-hint {
+    margin-top: -4px;
+    color: var(--auth-muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
