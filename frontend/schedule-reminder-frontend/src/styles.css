@@ -1288,3 +1288,83 @@ header > button,
         font-size: 21px;
     }
 }
+
+
+/* Quick-start guide explaining the subject-to-reminder workflow */
+.workflow-guide {
+    margin: 22px 0 24px;
+    padding: 20px 22px;
+    border: 1px solid #cbd9ca;
+    border-left: 4px solid var(--green);
+    background: #f1f5ef;
+    border-radius: 4px;
+}
+.workflow-guide-heading .workflow-step-label {
+    color: var(--green);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+.workflow-guide-heading h3 {
+    margin: 6px 0;
+    font-size: 18px;
+}
+.workflow-guide-heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.workflow-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+.workflow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+.workflow-number {
+    display: grid;
+    place-items: center;
+    flex: 0 0 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: var(--green);
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+}
+.workflow-step strong,
+.workflow-step small {
+    display: block;
+}
+.workflow-step strong {
+    font-size: 12px;
+}
+.workflow-step small {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+.workflow-step button {
+    margin-top: 9px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+@media (max-width: 650px) {
+    .workflow-guide { padding: 16px; }
+    .workflow-steps { grid-template-columns: 1fr; }
+}
