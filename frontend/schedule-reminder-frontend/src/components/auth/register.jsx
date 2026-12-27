@@ -169,6 +169,9 @@ export default function Register({ onLoginClick }) {
                         autoComplete="new-password"
                         required
                     />
+                    <small className="auth-password-hint">
+                        Use at least 8 characters. No uppercase, number, or special character requirement.
+                    </small>
 
                     <label htmlFor="confirm-password">
                         Confirm password
